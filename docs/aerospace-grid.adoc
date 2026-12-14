@@ -1,0 +1,84 @@
+= aerospace-grid(1)
+include::util/man-attributes.adoc[]
+:manname: aerospace-grid
+// tag::purpose[]
+:manpurpose: Arrange the tiling windows of the workspace into a grid
+// end::purpose[]
+
+// =========================================================== Synopsis
+== Synopsis
+[verse]
+// tag::synopsis[]
+aerospace grid [-h|--help] [--workspace <workspace>] [--by-rows] <spec>
+
+// end::synopsis[]
+
+// =========================================================== Description
+== Description
+
+// tag::body[]
+{manpurpose}
+
+The tree of the workspace is rebuilt into columns, and each column is split into the requested number of rows.
+All columns get the same width, and all windows within a column get the same height.
+Floating windows are not affected.
+
+`<spec>` has one of two forms:
+
+`<columns>x<rows>`::
+Every column gets the same number of rows.
+`2x2` is four equal cells, `2x1` is two side-by-side windows, `3x1` is three columns.
+
+`<rows>,<rows>,...`::
+The number of rows in each column, left to right.
+`3,2` puts three windows in the left column and two in the right one.
+`1,2` keeps one big window on the left and stacks two on the right.
+
+Windows are placed in their current tree order (the order of xref:./commands.adoc#focus[focus dfs-next]).
+If there are fewer windows than cells, the columns are filled in order and the remaining cells are left out.
+If there are more windows than cells, the extra windows are added to the last column.
+
+The grid is a one-shot arrangement, not a mode: windows opened afterwards are placed the usual way.
+Run `grid` again to re-arrange them.
+
+// =========================================================== Options
+include::./util/conditional-options-header.adoc[]
+
+-h, --help:: Print help
+
+--workspace <workspace>::
+include::./util/workspace-flag-desc.adoc[]
+
+--by-rows::
+Build rows first instead of columns.
+`grid --by-rows 3,2` puts three windows side by side in the top row and two in the bottom row.
+
+// =========================================================== Examples
+include::util/conditional-examples-header.adoc[]
+
+. `grid 3,2` with five windows results in the following layout
++
+----
+h_tiles
+├── v_tiles
+│   ├── window 1
+│   ├── window 2
+│   └── window 3
+└── v_tiles
+    ├── window 4
+    └── window 5
+----
+
+. Bind a few grids in your config
++
+[source,toml]
+----
+[mode.main.binding]
+alt-g = 'grid 2x2'
+alt-shift-g = 'grid 1,2'
+----
+
+// end::body[]
+
+// =========================================================== Footer
+include::util/man-footer.adoc[]

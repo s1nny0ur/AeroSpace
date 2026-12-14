@@ -111,6 +111,13 @@ include::aerospace-fullscreen.adoc[tags=synopsis]
 include::aerospace-fullscreen.adoc[tags=purpose]
 include::aerospace-fullscreen.adoc[tags=body]
 
+== grid
+----
+include::aerospace-grid.adoc[tags=synopsis]
+----
+include::aerospace-grid.adoc[tags=purpose]
+include::aerospace-grid.adoc[tags=body]
+
 == join-with
 ----
 include::aerospace-join-with.adoc[tags=synopsis]
