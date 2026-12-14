@@ -161,6 +161,10 @@ private func layoutWorkspaces() async throws {
         }
         return
     }
+    // Windows registered in this session haven't been through normalizeContainers yet
+    for workspace in Workspace.all where workspace.reapplyStickyGridIfWindowsChanged() {
+        workspace.normalizeContainers()
+    }
     let monitors = globalUnsortedMonitorInfos
     var monitorToOptimalHideCorner: [Point: OptimalHideCorner] = [:]
     for monitor in monitors {
@@ -211,5 +215,8 @@ private func normalizeContainers() {
     // Can't do it only for visible workspace because most of the commands support --window-id and --workspace flags
     for workspace in Workspace.all {
         workspace.normalizeContainers()
+        if workspace.reapplyStickyGridIfWindowsChanged() {
+            workspace.normalizeContainers()
+        }
     }
 }

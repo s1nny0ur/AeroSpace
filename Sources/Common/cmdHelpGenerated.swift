@@ -64,7 +64,8 @@ let fullscreen_help_generated = """
        OR: fullscreen [-h|--help] off [--window-id <window-id>] [--fail-if-noop]
     """
 let grid_help_generated = """
-    USAGE: grid [-h|--help] [--workspace <workspace>] [--by-rows] <spec>
+    USAGE: grid [-h|--help] [--workspace <workspace>] [--by-rows] [--once] <spec>
+       OR: grid [-h|--help] [--workspace <workspace>] off
     """
 let join_with_help_generated = """
     USAGE: join-with [-h|--help] [--window-id <window-id>] (left|down|up|right)

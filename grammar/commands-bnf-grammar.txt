@@ -48,7 +48,7 @@ aerospace -h;
     | fullscreen [--no-outer-gaps|--fail-if-noop|--window-id <window_id>]... on [--no-outer-gaps|--fail-if-noop|--window-id <window_id>]...
     | fullscreen [--fail-if-noop|--window-id <window_id>]... off [--fail-if-noop|--window-id <window_id>]...
 
-    | grid [--workspace <workspace>|--by-rows]... <grid_spec>
+    | grid [--workspace <workspace>|--by-rows|--once]... (<grid_spec>|auto|off)
 
     | join-with [--window-id <window_id>] (left|down|up|right)
 
