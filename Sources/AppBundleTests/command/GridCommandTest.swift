@@ -240,3 +240,134 @@ struct AutoGridTest {
         ]))
     }
 }
+
+@MainActor
+@Suite(.serializedGlobally)
+struct GridMruTest {
+    init() { setUpWorkspacesForTests() }
+
+    @Test func testGridKeepsMostRecentWindow() async {
+        let workspace = Workspace.get(byName: name).apply {
+            $0.rootTilingContainer.apply {
+                TestWindow.new(id: 1, parent: $0)
+                TestWindow.new(id: 2, parent: $0)
+                TestWindow.new(id: 3, parent: $0)
+                TestWindow.new(id: 4, parent: $0)
+            }
+        }
+        assertEquals(workspace.focusWorkspace(), true)
+        let window2 = workspace.allLeafWindowsRecursive.first { $0.windowId == OpaqueWindowId(2) }!
+        window2.markAsMostRecentChild()
+        assertEquals(workspace.mostRecentWindowRecursive?.windowId, OpaqueWindowId(2))
+
+        await parseCommand("grid 2x2").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        workspace.normalizeContainers()
+        // Without the MRU restore, window 4 (bound last) would win
+        assertEquals(workspace.mostRecentWindowRecursive?.windowId, OpaqueWindowId(2))
+
+        TestWindow.new(id: 5, parent: workspace.rootTilingContainer)
+        window2.markAsMostRecentChild()
+        workspace.reapplyStickyGridIfWindowsChanged()
+        workspace.normalizeContainers()
+        assertEquals(workspace.mostRecentWindowRecursive?.windowId, OpaqueWindowId(2))
+    }
+
+    @Test func testGridOnHiddenWorkspaceDoesNotRaiseIt() async {
+        let hidden = Workspace.get(byName: "hidden-grid-ws").apply {
+            $0.rootTilingContainer.apply {
+                TestWindow.new(id: 1, parent: $0)
+                TestWindow.new(id: 2, parent: $0)
+            }
+        }
+        let visible = Workspace.get(byName: name)
+        assertEquals(visible.focusWorkspace(), true)
+        TestWindow.new(id: 3, parent: visible.rootTilingContainer).markAsMostRecentChild()
+        let container = visible.parent!
+        let mruBefore = Array(container._mruChildren)
+
+        await parseCommand("grid --workspace hidden-grid-ws 2x1").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        // Empty workspaces may get garbage collected meanwhile; compare the ones that are still there
+        let stillBound = mruBefore.filter { $0.parent === container }
+        assertEquals(Array(container._mruChildren).map { ObjectIdentifier($0) }, stillBound.map { ObjectIdentifier($0) })
+        assertEquals(container.mostRecentChild === visible, true)
+        assertNotNil(hidden.stickyGrid)
+    }
+
+    @Test func testNoRebuildWhileDraggingWithMouse() async {
+        let workspace = Workspace.get(byName: name).apply {
+            $0.rootTilingContainer.apply {
+                TestWindow.new(id: 1, parent: $0)
+                TestWindow.new(id: 2, parent: $0)
+            }
+        }
+        assertEquals(workspace.focusWorkspace(), true)
+        await parseCommand("grid auto").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        TestWindow.new(id: 3, parent: workspace.rootTilingContainer)
+
+        currentlyManipulatedWithMouseWindowId = OpaqueWindowId(1)
+        defer { currentlyManipulatedWithMouseWindowId = nil }
+        assertEquals(workspace.reapplyStickyGridIfWindowsChanged(), false)
+        currentlyManipulatedWithMouseWindowId = nil
+        assertEquals(workspace.reapplyStickyGridIfWindowsChanged(), true)
+    }
+}
+
+@MainActor
+@Suite(.serializedGlobally)
+struct GridInvisibleWindowsTest {
+    init() { setUpWorkspacesForTests() }
+
+    @Test func testInvisibleWindowsGetNoCell() async {
+        // A visible window with a background tab, plus one more visible window
+        let workspace = Workspace.get(byName: name).apply {
+            $0.rootTilingContainer.apply {
+                TestWindow.new(id: 1, parent: $0)
+                TestWindow.new(id: 2, parent: $0).lifeStatus = .invisible
+                TestWindow.new(id: 3, parent: $0)
+            }
+        }
+        assertEquals(workspace.focusWorkspace(), true)
+        await parseCommand("grid auto").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        workspace.normalizeContainers()
+        // Two visible windows: side by side. The tab rides along with window 1, it doesn't get its own cell
+        assertEquals(workspace.layoutDescription, .workspace([.h_tiles([.v_tiles([.window(1), .window(2)]), .window(3)])]))
+        assertEquals(workspace.rootTilingContainer.inhabitedChildren.count, 2)
+    }
+
+    @Test func testSingleVisibleWindowFillsTheScreen() async {
+        let workspace = Workspace.get(byName: name).apply {
+            $0.rootTilingContainer.apply {
+                TestWindow.new(id: 1, parent: $0)
+                TestWindow.new(id: 2, parent: $0).lifeStatus = .invisible
+            }
+        }
+        assertEquals(workspace.focusWorkspace(), true)
+        await parseCommand("grid auto").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        workspace.normalizeContainers()
+        assertEquals(workspace.rootTilingContainer.inhabitedChildren.count, 1)
+    }
+
+    @Test func testTabSwitchKeepsTheSlot() async {
+        let workspace = Workspace.get(byName: name).apply {
+            $0.rootTilingContainer.apply {
+                TestWindow.new(id: 1, parent: $0)
+                TestWindow.new(id: 2, parent: $0).lifeStatus = .invisible // background tab of window 1
+                TestWindow.new(id: 3, parent: $0)
+            }
+        }
+        assertEquals(workspace.focusWorkspace(), true)
+        await parseCommand("grid auto").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        let w1 = workspace.allLeafWindowsRecursive.first { $0.windowId == OpaqueWindowId(1) }!
+        let w2 = workspace.allLeafWindowsRecursive.first { $0.windowId == OpaqueWindowId(2) }!
+        // Switch tabs
+        w1.lifeStatus = .invisible
+        w2.lifeStatus = .alive
+        assertEquals(workspace.reapplyStickyGridIfWindowsChanged(), true)
+        workspace.normalizeContainers()
+        // Window 2 is in the left slot where window 1 was, window 3 didn't move
+        assertEquals(workspace.layoutDescription, .workspace([.h_tiles([.v_tiles([.window(1), .window(2)]), .window(3)])]))
+        // Invisible windows coming and going without a visible change don't rebuild
+        TestWindow.new(id: 4, parent: workspace.rootTilingContainer).lifeStatus = .invisible
+        assertEquals(workspace.reapplyStickyGridIfWindowsChanged(), false)
+    }
+}
