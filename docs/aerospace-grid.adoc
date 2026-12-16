@@ -1,0 +1,105 @@
+= aerospace-grid(1)
+include::util/man-attributes.adoc[]
+:manname: aerospace-grid
+// tag::purpose[]
+:manpurpose: Arrange the tiling windows of the workspace into a grid
+// end::purpose[]
+
+// =========================================================== Synopsis
+== Synopsis
+[verse]
+// tag::synopsis[]
+aerospace grid [-h|--help] [--workspace <workspace>] [--by-rows] [--once] <spec>
+aerospace grid [-h|--help] [--workspace <workspace>] off
+
+// end::synopsis[]
+
+// =========================================================== Description
+== Description
+
+// tag::body[]
+{manpurpose}
+
+The tree of the workspace is rebuilt into columns, and each column is split into the requested number of rows.
+All columns get the same width, and all windows within a column get the same height.
+Floating windows are not affected.
+
+`<spec>` has one of two forms:
+
+`<columns>x<rows>`::
+Every column gets the same number of rows.
+`2x2` is four equal cells, `2x1` is two side-by-side windows, `3x1` is three columns.
+
+`auto`::
+The shape follows the number of windows: about as many columns as rows (columns = ⌈√n⌉),
+windows spread evenly over the columns, left columns first.
+1 window fills the screen, 2 sit side by side, 3 are two on the left and one on the right,
+4 are a 2x2 grid, 5 are `2,2,1`, 6 are `2,2,2`, 9 are `3x3`.
+Because the grid is sticky (see below), the shape changes as windows open and close.
+
+`<rows>,<rows>,...`::
+The number of rows in each column, left to right.
+`3,2` puts three windows in the left column and two in the right one.
+`1,2` keeps one big window on the left and stacks two on the right.
+
+Windows are placed in their current tree order (the order of xref:./commands.adoc#focus[focus dfs-next]).
+If there are fewer windows than cells, the columns are filled in order and the remaining cells are left out.
+If there are more windows than cells, the extra windows are added to the last column.
+
+The grid is sticky: the workspace remembers it and re-applies it whenever a tiling window joins or leaves
+the workspace (a window opens, closes, is moved in or out, becomes floating, is minimized, or its app is hidden).
+New windows fill the next cell.
+Windows that stay keep their current order, so swaps and moves you make within the grid survive.
+Manual resizes last until the next re-apply, which resets all sizes to equal.
+
+`grid off` makes the workspace forget its grid; the current layout stays as it is.
+xref:./commands.adoc#flatten-workspace-tree[flatten-workspace-tree] forgets the grid too.
+The grid is kept in memory only: it is lost when AeroSpace restarts,
+and when a workspace that isn't in `persistent-workspaces` is removed for being empty.
+
+// =========================================================== Options
+include::./util/conditional-options-header.adoc[]
+
+-h, --help:: Print help
+
+--workspace <workspace>::
+include::./util/workspace-flag-desc.adoc[]
+
+--once::
+Arrange the windows once without making the grid sticky.
+Also forgets the sticky grid the workspace had.
+
+--by-rows::
+Build rows first instead of columns.
+`grid --by-rows 3,2` puts three windows side by side in the top row and two in the bottom row.
+
+// =========================================================== Examples
+include::util/conditional-examples-header.adoc[]
+
+. `grid 3,2` with five windows results in the following layout
++
+----
+h_tiles
+├── v_tiles
+│   ├── window 1
+│   ├── window 2
+│   └── window 3
+└── v_tiles
+    ├── window 4
+    └── window 5
+----
+
+. Bind a few grids in your config
++
+[source,toml]
+----
+[mode.main.binding]
+alt-g = 'grid auto'
+alt-shift-g = 'grid 1,2'
+alt-ctrl-g = 'grid off'
+----
+
+// end::body[]
+
+// =========================================================== Footer
+include::util/man-footer.adoc[]
